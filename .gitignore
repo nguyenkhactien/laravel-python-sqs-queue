@@ -40,3 +40,7 @@ build/
 .cache/
 nosetests.xml
 pytest_cache/
+tests/interop/vendor/
+tests/interop/composer.lock
+tests/interop/payloads.json
+tests/interop/.phpunit.result.cache

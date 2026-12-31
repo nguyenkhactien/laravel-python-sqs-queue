@@ -5,12 +5,13 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setup(
     name='laravel-python-sqs-queue',
-    version='0.2.0',
+    version='0.3.0',
     description='A Python package for creating and dispatching Laravel queue jobs',
     long_description=long_description,
     long_description_content_type="text/markdown",
     author='nguyenkhactien',
     author_email='tiennk1995@gmail.com',
+    url='https://github.com/nguyenkhactien/laravel-python-sqs-queue',
     packages=find_packages(where="src"),
     package_dir={"": "src"},
     install_requires=[
@@ -38,5 +39,6 @@ setup(
         'Programming Language :: Python :: 3.10',
         'Programming Language :: Python :: 3.11',
         'Programming Language :: Python :: 3.12',
+        'Programming Language :: Python :: 3.13',
     ],
 )
