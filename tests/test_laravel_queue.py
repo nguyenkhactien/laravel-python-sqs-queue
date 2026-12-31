@@ -117,7 +117,7 @@ def test_fifo_without_group_or_with_delay_is_rejected():
     [
         (STANDARD, None, "ap-northeast-1"),
         (STANDARD, "eu-west-1", "eu-west-1"),
-        ("http://localhost:4566/000000000000/default", None, "us-east-1"),
+        ("https://127.0.0.1:9297/000000000000/default", None, "us-east-1"),
     ],
 )
 def test_region(queue_url, region, expected):

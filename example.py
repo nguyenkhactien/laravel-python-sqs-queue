@@ -1,38 +1,20 @@
+"""Send a job to the AWS Emulator. See "Local development" in the README."""
+import os
+
+import boto3
+
 from laravel_queue import LaravelJob
 
-def run_example():
-    """
-    Example usage with default queue and ap-northeast-1 region
-    """
-    # Configuration
-    queue_url = "http://localhost:4566/000000000000/default"
-    region = "ap-northeast-1"
-    endpoint = "http://localhost:4566"
+if "AWS_ENDPOINT_URL" not in os.environ:
+    raise SystemExit("Set the emulator's environment variables first, see the README.")
 
-    job = (LaravelJob("App\\Jobs\\ExampleJob", {
-            "message": "Hello from Python",
-            "data": {
-                "user_id": 123,
-                "action": "test"
-            }
-        })
-        .set_max_tries(3)
-        .set_timeout(60)
-        .add_tags("example", "test")
-    )
+queue_url = boto3.client("sqs").create_queue(QueueName="default")["QueueUrl"]
 
-    try:
-        # Dispatch to SQS
-        response = job.dispatch_to_sqs(
-            queue_url=queue_url,
-            aws_region=region,
-            endpoint_url=endpoint
-        )
-        print("\nJob dispatched successfully!")
-        print(f"MessageId: {response.get('MessageId')}")
+job = (
+    LaravelJob("App\\Jobs\\SendReport", {"userId": 123, "filters": {"month": "2025-01"}})
+    .set_max_tries(3)
+    .set_timeout(60)
+)
 
-    except Exception as e:
-        print(f"Error: {str(e)}")
-
-if __name__ == "__main__":
-    run_example()
+response = job.dispatch_to_sqs(queue_url)
+print(f"Sent {response['MessageId']} to {queue_url}")

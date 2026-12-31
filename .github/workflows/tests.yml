@@ -10,7 +10,8 @@ permissions:
 jobs:
   python:
     name: Python ${{ matrix.python }}
-    runs-on: ubuntu-latest
+    # Newer Ubuntu images have no Python 3.8.
+    runs-on: ${{ matrix.python == '3.8' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +56,23 @@ jobs:
         run: composer config policy.advisories.block false
       - run: composer require "orchestra/testbench:^${{ matrix.testbench }}.0" --no-interaction --no-progress
       - run: vendor/bin/phpunit --bootstrap vendor/autoload.php WorkerTest.php
+      - name: Start the AWS Emulator
+        env:
+          EMULATOR_TELEMETRY: 'off'
+        run: |
+          curl -fsSL -o /tmp/aws-emulator.deb "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator_amd64.deb"
+          sudo apt-get install -y /tmp/aws-emulator.deb
+          aws-emulator > /tmp/aws-emulator.log 2>&1 &
+          files="$HOME/.aws/emulator/9297"
+          timeout 30 sh -c "until curl -sf --cacert $files/ca.pem https://127.0.0.1:9297/__admin/health; do sleep 1; done"
+          {
+            echo "AWS_ENDPOINT_URL=https://127.0.0.1:9297"
+            echo "AWS_SHARED_CREDENTIALS_FILE=$files/emulator_credentials"
+            echo "AWS_CONFIG_FILE=$files/config"
+            echo "AWS_CA_BUNDLE=$files/ca.pem"
+          } >> "$GITHUB_ENV"
+      - run: python dispatch.py
+      - run: vendor/bin/phpunit --bootstrap vendor/autoload.php EmulatorTest.php
 
   secrets:
     runs-on: ubuntu-latest

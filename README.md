@@ -6,7 +6,7 @@ Dispatch Laravel jobs from Python. Your Python service puts a job on SQS, and yo
 pip install laravel-python-sqs-queue
 ```
 
-Works with Python 3.8+ and Laravel 11, 12 and 13. Every change is tested by running payloads made in Python through the real Laravel worker of each version, with a fake SQS API.
+Works with Python 3.8+ and Laravel 11, 12 and 13. Every change is tested by sending jobs from Python to the AWS Emulator and running them with the real `queue:work` of each Laravel version.
 
 ## Quick start
 
@@ -102,48 +102,43 @@ Any error is raised as `LaravelQueueException`, with the original error in `__ca
 - `add_middleware()` now takes effect, so names that are not real classes will fail in the worker.
 - Without `aws_region`, the region is read from the queue URL instead of always being `us-east-1`.
 
-## Local development with LocalStack
+## Local development
 
-For local development, you can use LocalStack to simulate AWS SQS:
+You can try everything without an AWS account on the [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html), the free local copy of the AWS APIs that AWS maintains.
 
-1. Start LocalStack:
+1. Install it on Linux, or build the Docker image on macOS and Windows, with the [official guide](https://docs.aws.amazon.com/emulator/latest/userguide/getting-started.html). With Docker, start it like this (on Linux, add `--user "$(id -u):$(id -g)"`):
+
 ```bash
-docker run --rm -p 4566:4566 localstack/localstack
+mkdir -p ~/.aws/emulator
+docker run --rm --memory=2g -p 127.0.0.1:9297:9297 \
+  -e HOME="$HOME" -v "$HOME/.aws/emulator:$HOME/.aws/emulator" aws-emulator
 ```
 
-2. Update your Laravel `.env`:
-```
-QUEUE_CONNECTION=sqs
-AWS_ACCESS_KEY_ID=test
-AWS_SECRET_ACCESS_KEY=test
-AWS_DEFAULT_REGION=ap-northeast-1
-SQS_LOCALSTACK_URL=http://localstack:4566
-SQS_PREFIX=http://localstack:4566/000000000000
-SQS_QUEUE=default
-```
+2. Set these variables in the terminals that run Python and Laravel. They replace the endpoint and credentials, so your code does not change:
 
-3. Update your `config/queue.php`:
-```
-'sqs' => [
-    ...
-    'endpoint' => env('SQS_LOCALSTACK_URL'),
-],
-```
-
-4. Run Laravel queue worker:
 ```bash
+export AWS_ENDPOINT_URL=https://127.0.0.1:9297
+export AWS_SHARED_CREDENTIALS_FILE=~/.aws/emulator/9297/emulator_credentials
+export AWS_CONFIG_FILE=~/.aws/emulator/9297/config
+export AWS_CA_BUNDLE=~/.aws/emulator/9297/ca.pem
+export AWS_DEFAULT_REGION=us-east-1
+export SQS_PREFIX=https://sqs.us-east-1.amazonaws.com/000000000000
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE
+```
+
+3. The AWS SDK for PHP does not read `AWS_CA_BUNDLE`, so add one line to the `sqs` connection in `config/queue.php`. Without the variable, it keeps the normal certificate check:
+
+```php
+'http' => ['timeout' => 60, 'connect_timeout' => 60, 'verify' => env('AWS_CA_BUNDLE', true)],
+```
+
+Leave `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` empty in Laravel's `.env`, because the emulator rejects any other key.
+
+4. Send a job and run it:
+
+```bash
+python example.py
 php artisan queue:work sqs
-```
-
-5. Dispatch jobs from Python using LocalStack endpoint:
-```python
-response = job.dispatch_to_sqs(
-    queue_url="http://localhost:4566/000000000000/default",
-    aws_region="ap-northeast-1",
-    endpoint_url="http://localhost:4566",
-    aws_access_key_id="test",
-    aws_secret_access_key="test"
-)
 ```
 
 ## Tests
@@ -161,6 +156,15 @@ cd tests/interop
 composer install
 vendor/bin/phpunit --bootstrap vendor/autoload.php WorkerTest.php
 ```
+
+With the emulator running and its variables set, send real SQS messages and let `queue:work` run them:
+
+```bash
+python dispatch.py
+vendor/bin/phpunit --bootstrap vendor/autoload.php EmulatorTest.php
+```
+
+Restart the emulator before you repeat this test, so the queues are empty.
 
 ## License
 

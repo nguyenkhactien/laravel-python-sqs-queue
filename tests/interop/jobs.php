@@ -59,6 +59,18 @@ final class VisibilityJob implements ShouldQueue
     }
 }
 
+final class OrderJob implements ShouldQueue
+{
+    use InteractsWithQueue, Queueable, SerializesModels;
+
+    public function __construct(public int $number) {}
+
+    public function handle(): void
+    {
+        Seen::$data[] = $this->number;
+    }
+}
+
 final class FailingJob implements ShouldQueue
 {
     use InteractsWithQueue, Queueable, SerializesModels;
